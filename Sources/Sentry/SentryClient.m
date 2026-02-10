@@ -343,7 +343,11 @@ NSString *const DropSessionLogMessage = @"Session has no release name. Won't sen
 
 - (SentryId *)captureFatalEvent:(SentryEvent *)event withScope:(SentryScope *)scope
 {
-    return [self sendEvent:event withScope:scope alwaysAttachStacktrace:NO isFatalEvent:YES];
+    return [self sendEvent:event
+                     withScope:scope
+          attachMainStacktrace:NO
+        alwaysAttachStacktrace:NO
+                  isFatalEvent:YES];
 }
 
 - (SentryId *)captureFatalEvent:(SentryEvent *)event
@@ -352,6 +356,7 @@ NSString *const DropSessionLogMessage = @"Session has no release name. Won't sen
 {
     SentryEvent *preparedEvent = [self prepareEvent:event
                                           withScope:scope
+                               attachMainStacktrace:NO
                              alwaysAttachStacktrace:NO
                                        isFatalEvent:YES];
     return [self sendEvent:preparedEvent withSession:session withScope:scope];
@@ -361,6 +366,7 @@ NSString *const DropSessionLogMessage = @"Session has no release name. Won't sen
 {
     SentryEvent *preparedEvent = [self prepareEvent:transaction
                                           withScope:scope
+                               attachMainStacktrace:NO
                              alwaysAttachStacktrace:NO
                                        isFatalEvent:NO];
 
@@ -378,6 +384,26 @@ NSString *const DropSessionLogMessage = @"Session has no release name. Won't sen
     return [self captureEvent:event withScope:[[SentryScope alloc] init]];
 }
 
+- (SentryId *)captureAppHangEvent
+{
+    NSString *message = @"App hang detected.";
+    SentryEvent *event = [[SentryEvent alloc] initWithLevel:kSentryLevelError];
+
+    NSString *exceptionType =
+        [SentryAppHangTypeMapper getExceptionTypeWithAnrType:SentryANRTypeUnknown];
+    SentryException *sentryException = [[SentryException alloc] initWithValue:message
+                                                                         type:exceptionType];
+
+    sentryException.mechanism = [[SentryMechanism alloc] initWithType:@"AppHang"];
+    ;
+    event.exceptions = @[ sentryException ];
+    return [self sendEvent:event
+                     withScope:[[SentryScope alloc] init]
+          attachMainStacktrace:YES
+        alwaysAttachStacktrace:YES
+                  isFatalEvent:NO];
+}
+
 - (SentryId *)captureEvent:(SentryEvent *)event withScope:(SentryScope *)scope
 {
     return [self sendEvent:event withScope:scope alwaysAttachStacktrace:NO];
@@ -389,6 +415,7 @@ NSString *const DropSessionLogMessage = @"Session has no release name. Won't sen
 {
     return [self sendEvent:event
                       withScope:scope
+           attachMainStacktrace:NO
          alwaysAttachStacktrace:NO
                    isFatalEvent:NO
         additionalEnvelopeItems:additionalEnvelopeItems];
@@ -400,6 +427,7 @@ NSString *const DropSessionLogMessage = @"Session has no release name. Won't sen
 {
     return [self sendEvent:event
                      withScope:scope
+          attachMainStacktrace:NO
         alwaysAttachStacktrace:alwaysAttachStacktrace
                   isFatalEvent:NO];
 }
@@ -442,11 +470,13 @@ NSString *const DropSessionLogMessage = @"Session has no release name. Won't sen
 
 - (SentryId *)sendEvent:(SentryEvent *)event
                  withScope:(SentryScope *)scope
+      attachMainStacktrace:(BOOL)attachMainStacktrace
     alwaysAttachStacktrace:(BOOL)alwaysAttachStacktrace
               isFatalEvent:(BOOL)isFatalEvent
 {
     return [self sendEvent:event
                       withScope:scope
+           attachMainStacktrace:attachMainStacktrace
          alwaysAttachStacktrace:alwaysAttachStacktrace
                    isFatalEvent:isFatalEvent
         additionalEnvelopeItems:@[]];
@@ -454,12 +484,14 @@ NSString *const DropSessionLogMessage = @"Session has no release name. Won't sen
 
 - (SentryId *)sendEvent:(SentryEvent *)event
                   withScope:(SentryScope *)scope
+       attachMainStacktrace:(BOOL)attachMainStacktrace
      alwaysAttachStacktrace:(BOOL)alwaysAttachStacktrace
                isFatalEvent:(BOOL)isFatalEvent
     additionalEnvelopeItems:(NSArray<SentryEnvelopeItem *> *)additionalEnvelopeItems
 {
     SentryEvent *preparedEvent = [self prepareEvent:event
                                           withScope:scope
+                               attachMainStacktrace:attachMainStacktrace
                              alwaysAttachStacktrace:alwaysAttachStacktrace
                                        isFatalEvent:isFatalEvent];
 
@@ -684,6 +716,7 @@ NSString *const DropSessionLogMessage = @"Session has no release name. Won't sen
 {
     return [self prepareEvent:event
                      withScope:scope
+          attachMainStacktrace:NO
         alwaysAttachStacktrace:alwaysAttachStacktrace
                   isFatalEvent:NO];
 }
@@ -702,6 +735,7 @@ NSString *const DropSessionLogMessage = @"Session has no release name. Won't sen
 
 - (SentryEvent *_Nullable)prepareEvent:(SentryEvent *)event
                              withScope:(SentryScope *)scope
+                  attachMainStacktrace:(BOOL)attachMainStacktrace
                 alwaysAttachStacktrace:(BOOL)alwaysAttachStacktrace
                           isFatalEvent:(BOOL)isFatalEvent
 {
@@ -760,7 +794,26 @@ NSString *const DropSessionLogMessage = @"Session has no release name. Won't sen
         BOOL threadsNotAttached = !(nil != event.threads && event.threads.count > 0);
 
         if (!isFatalEvent && shouldAttachStacktrace && threadsNotAttached) {
-            event.threads = [self.threadInspector getCurrentThreads];
+            if (attachMainStacktrace) {
+                NSArray<SentryThread *> *threads =
+                    [self.threadInspector getCurrentThreadsWithStackTrace];
+                if (threads.count == 0) {
+                    SENTRY_LOG_WARN(
+                        @"Getting current thread returned an empty list. Can't create AppHang "
+                        @"event without a stacktrace.");
+                } else {
+                    SentryThread *mainThread = threads[0];
+                    event.threads = threads;
+                    SentryException *exception = event.exceptions.firstObject;
+                    if (nil != exception) {
+                        exception.stacktrace = mainThread.stacktrace;
+                        exception.stacktrace.snapshot = @(YES);
+                    }
+                    event.threads = threads;
+                }
+            } else {
+                event.threads = [self.threadInspector getCurrentThreads];
+            }
         }
 
         BOOL debugMetaNotAttached = !(nil != event.debugMeta && event.debugMeta.count > 0);

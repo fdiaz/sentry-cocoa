@@ -39,6 +39,12 @@ SENTRY_NO_INIT
 - (SentryId *)captureEvent:(SentryEvent *)event NS_SWIFT_NAME(capture(event:));
 
 /**
+ * Captures an app hang event and sends it to Sentry.
+ * @return The @c SentryId of the event or @c SentryId.empty if the event is not sent.
+ */
+- (SentryId *)captureAppHangEvent;
+
+/**
  * Captures a manually created event and sends it to Sentry.
  * @param event The event to send to Sentry.
  * @param scope The scope containing event metadata.

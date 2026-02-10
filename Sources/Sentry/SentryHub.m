@@ -349,6 +349,15 @@ NS_ASSUME_NONNULL_BEGIN
     return [self captureEvent:event withScope:scope additionalEnvelopeItems:@[]];
 }
 
+- (SentryId *)captureAppHangEvent
+{
+    SentryClient *client = self.client;
+    if (client != nil) {
+        return [client captureAppHangEvent];
+    }
+    return SentryId.empty;
+}
+
 - (SentryId *)captureEvent:(SentryEvent *)event
                   withScope:(SentryScope *)scope
     additionalEnvelopeItems:(NSArray<SentryEnvelopeItem *> *)additionalEnvelopeItems

@@ -241,7 +241,11 @@ import Foundation
     @discardableResult public static func capture(message: String, block: @escaping (Scope) -> Void) -> SentryId {
         return SentrySDKInternal.capture(message: message, block: block).sentryId
     }
-    
+
+    public static func captureAppHangEvent() -> SentryId {
+        return SentrySDKInternal.currentHub().captureAppHangEvent()
+    }
+
     #if !SDK_V9
     /// Captures user feedback that was manually gathered and sends it to Sentry.
     /// - parameter userFeedback: The user feedback to send to Sentry.
