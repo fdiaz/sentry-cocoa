@@ -384,10 +384,12 @@ NSString *const DropSessionLogMessage = @"Session has no release name. Won't sen
     return [self captureEvent:event withScope:[[SentryScope alloc] init]];
 }
 
-- (SentryId *)captureAppHangEvent
+- (SentryId *)captureAppHangEvent:(NSDictionary<NSString *, NSString *> *_Nullable)tags
+                        withScope:(SentryScope *)scope
 {
     NSString *message = @"App hang detected.";
     SentryEvent *event = [[SentryEvent alloc] initWithLevel:kSentryLevelError];
+    event.tags = tags;
 
     NSString *exceptionType =
         [SentryAppHangTypeMapper getExceptionTypeWithAnrType:SentryANRTypeUnknown];
@@ -395,10 +397,10 @@ NSString *const DropSessionLogMessage = @"Session has no release name. Won't sen
                                                                          type:exceptionType];
 
     sentryException.mechanism = [[SentryMechanism alloc] initWithType:@"AppHang"];
-    ;
+
     event.exceptions = @[ sentryException ];
     return [self sendEvent:event
-                     withScope:[[SentryScope alloc] init]
+                     withScope:scope
           attachMainStacktrace:YES
         alwaysAttachStacktrace:YES
                   isFatalEvent:NO];

@@ -349,11 +349,11 @@ NS_ASSUME_NONNULL_BEGIN
     return [self captureEvent:event withScope:scope additionalEnvelopeItems:@[]];
 }
 
-- (SentryId *)captureAppHangEvent
+- (SentryId *)captureAppHangEvent:(NSDictionary<NSString *, NSString *> *_Nullable)tags
 {
     SentryClient *client = self.client;
     if (client != nil) {
-        return [client captureAppHangEvent];
+        return [client captureAppHangEvent:tags withScope:self.scope];
     }
     return SentryId.empty;
 }

@@ -40,9 +40,12 @@ SENTRY_NO_INIT
 
 /**
  * Captures an app hang event and sends it to Sentry.
+ * @param tags The tags to apply to the app hang event.
+ * @param scope The scope containing event metadata.
  * @return The @c SentryId of the event or @c SentryId.empty if the event is not sent.
  */
-- (SentryId *)captureAppHangEvent;
+- (SentryId *)captureAppHangEvent:(NSDictionary<NSString *, NSString *> *_Nullable)tags
+                        withScope:(SentryScope *)scope;
 
 /**
  * Captures a manually created event and sends it to Sentry.

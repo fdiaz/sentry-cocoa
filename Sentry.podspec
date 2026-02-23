@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name         = "Sentry"
-  s.version      = "8.58.0-peya"
+  s.version      = "8.58.0-peya.1"
   s.summary      = "Sentry client for cocoa"
   s.homepage     = "https://github.com/deliveryhero/sentry-cocoa"
   s.license      = "mit"
