@@ -241,9 +241,12 @@ import Foundation
     @discardableResult public static func capture(message: String, block: @escaping (Scope) -> Void) -> SentryId {
         return SentrySDKInternal.capture(message: message, block: block).sentryId
     }
-
-    public static func captureAppHangEvent() -> SentryId {
-        return SentrySDKInternal.currentHub().captureAppHangEvent()
+    
+    /// Captures an app hang event and sends it to Sentry.
+    /// - Parameter tags: The tags to attach to the app hang event.
+    /// - returns: The `SentryId` of the event or `SentryId.empty` if the event is not sent.
+    @discardableResult public static func captureAppHangEvent(tags: [String: String]? = nil) -> SentryId {
+        return SentrySDKInternal.currentHub().captureAppHangEvent(tags)
     }
 
     #if !SDK_V9
