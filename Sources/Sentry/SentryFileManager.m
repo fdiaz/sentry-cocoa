@@ -370,17 +370,25 @@ _non_thread_safe_removeFileAtPath(NSString *path)
 {
     NSString *timestampString = sentry_toIso8601String(timestamp);
     SENTRY_LOG_DEBUG(@"Persisting lastInForeground: %@", timestampString);
-    @synchronized(self.lastInForegroundFilePath) {
-        NSData *_Nullable nullableData = [timestampString dataUsingEncoding:NSUTF8StringEncoding];
-        if (nullableData == nil) {
-            SENTRY_LOG_ERROR(@"Failed to convert lastInForeground timestamp to data.");
+    __weak SentryFileManager *weakSelf = self;
+    [self.dispatchQueue dispatchAsyncWithBlock:^{
+        SentryFileManager *strongSelf = weakSelf;
+        if (strongSelf == nil) {
             return;
         }
-        if (![self writeData:SENTRY_UNWRAP_NULLABLE(NSData, nullableData)
-                      toPath:self.lastInForegroundFilePath]) {
-            SENTRY_LOG_WARN(@"Failed to store timestamp of last foreground event.");
+        @synchronized(strongSelf.lastInForegroundFilePath) {
+            NSData *_Nullable nullableData =
+                [timestampString dataUsingEncoding:NSUTF8StringEncoding];
+            if (nullableData == nil) {
+                SENTRY_LOG_ERROR(@"Failed to convert lastInForeground timestamp to data.");
+                return;
+            }
+            if (![strongSelf writeData:SENTRY_UNWRAP_NULLABLE(NSData, nullableData)
+                                toPath:strongSelf.lastInForegroundFilePath]) {
+                SENTRY_LOG_WARN(@"Failed to store timestamp of last foreground event.");
+            }
         }
-    }
+    }];
 }
 
 - (void)deleteTimestampLastInForeground
